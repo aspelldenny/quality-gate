@@ -297,10 +297,13 @@ pub enum QualityGateError {
 
 ### mcp/server.rs
 
-- **Protocol:** JSON-RPC 2.0 over stdin/stdout
-- **Logging:** All debug/error output to stderr (KHÔNG stdout — stdout is protocol channel)
-- **Tool discovery:** `tools/list` returns 2 tools with JSON Schema parameters
-- **Lifecycle:** `initialize` → `tools/list` → tool calls → EOF. No `shutdown` needed for stdio
+- **Protocol:** JSON-RPC 2.0 over stdin/stdout, line-delimited (one JSON object per line)
+- **Logging:** All debug/error output to stderr via `eprintln!` (KHÔNG stdout — stdout is protocol channel)
+- **Synchronous:** No async/tokio. Read line → parse → dispatch → write response → loop
+- **Tool discovery:** `tools/list` returns 2 tools (`filter_text`, `check_text`) with JSON Schema `inputSchema`
+- **Lifecycle:** `initialize` → `notifications/initialized` (no response) → `tools/list` → tool calls → EOF
+- **Error handling:** Parse errors → JSON-RPC error code -32700, unknown method → -32601, invalid params → -32602
+- **No external MCP crate:** Implemented manually (no `rmcp`, no async dependency)
 
 ---
 

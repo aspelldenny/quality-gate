@@ -1,4 +1,5 @@
 mod cli;
+mod mcp;
 
 use clap::{Parser, Subcommand};
 use std::path::PathBuf;
@@ -52,7 +53,10 @@ fn main() {
             }
         },
         Commands::Serve => {
-            eprintln!("MCP serve mode — not yet implemented");
+            if let Err(e) = mcp::server::run_mcp_server() {
+                eprintln!("MCP server error: {e}");
+                std::process::exit(1);
+            }
         }
     }
 }

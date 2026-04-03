@@ -4,9 +4,17 @@
 
 ---
 
-## [Phase 1]
+## [Phase 1] — 2026-04-03
 
-### QG-03: CLI Implementation (2026-04-03)
+### QG-04: MCP Server
+
+- Tạo `src/mcp/`: mod.rs + server.rs — JSON-RPC 2.0 stdio server (synchronous, no async)
+- 2 tools: `filter_text`, `check_text` — gọi `filter()` / `check()` từ lib.rs
+- Initialize handshake, tools/list, tools/call dispatch, error responses
+- Sửa `src/main.rs`: dispatch `serve` → `mcp::server::run_mcp_server()`
+- Protocol: line-delimited JSON-RPC, stdout = protocol only, log to stderr
+
+### QG-03: CLI Implementation
 
 - Tạo `src/cli.rs`: `run_filter()`, `run_check()`, `resolve_rules_path()`
 - Sửa `src/main.rs`: dispatch to cli.rs, `mod cli`
