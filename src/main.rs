@@ -1,3 +1,6 @@
+mod cli;
+mod mcp;
+
 use clap::{Parser, Subcommand};
 use std::path::PathBuf;
 
@@ -32,17 +35,28 @@ enum Commands {
 fn main() {
     let cli = Cli::parse();
     match cli.command {
-        Commands::Filter { rules: _ } => {
-            eprintln!("Filter mode — not yet implemented");
+        Commands::Filter { rules } => {
+            if let Err(e) = cli::run_filter(rules.as_deref()) {
+                eprintln!("Error: {e}");
+                std::process::exit(1);
+            }
         }
-        Commands::Check {
-            input: _,
-            rules: _,
-        } => {
-            eprintln!("Check mode — not yet implemented");
-        }
+        Commands::Check { input, rules } => match cli::run_check(&input, rules.as_deref()) {
+            Ok(clean) => {
+                if !clean {
+                    std::process::exit(1);
+                }
+            }
+            Err(e) => {
+                eprintln!("Error: {e}");
+                std::process::exit(1);
+            }
+        },
         Commands::Serve => {
-            eprintln!("Serve mode — not yet implemented");
+            if let Err(e) = mcp::server::run_mcp_server() {
+                eprintln!("MCP server error: {e}");
+                std::process::exit(1);
+            }
         }
     }
 }

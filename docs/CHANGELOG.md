@@ -4,7 +4,32 @@
 
 ---
 
-## [Phase 1]
+## [Phase 1] — 2026-04-03
+
+### QG-04: MCP Server
+
+- Tạo `src/mcp/`: mod.rs + server.rs — JSON-RPC 2.0 stdio server (synchronous, no async)
+- 2 tools: `filter_text`, `check_text` — gọi `filter()` / `check()` từ lib.rs
+- Initialize handshake, tools/list, tools/call dispatch, error responses
+- Sửa `src/main.rs`: dispatch `serve` → `mcp::server::run_mcp_server()`
+- Protocol: line-delimited JSON-RPC, stdout = protocol only, log to stderr
+
+### QG-03: CLI Implementation
+
+- Tạo `src/cli.rs`: `run_filter()`, `run_check()`, `resolve_rules_path()`
+- Sửa `src/main.rs`: dispatch to cli.rs, `mod cli`
+- Filter mode: stdin → filter → stdout, violations summary to stderr
+- Check mode: file → violations list to stderr, exit 0/1
+- Auto-discover `.quality-gate.toml` in cwd when `--rules` not specified
+- `cli.rs` imports from `quality_gate` library crate (not `crate::`)
+
+### QG-02: Filter Pipeline (2026-04-03)
+
+- Tạo `src/filters/`: mod.rs (FilterPipeline, FilterResult, Violation, ViolationType), thinking.rs, patterns.rs, banned.rs
+- Pipeline order: Thinking → Patterns → Banned → Whitespace collapse
+- Sửa `src/lib.rs`: thêm `pub mod filters`, `filter()`, `check()`, re-export filter types
+- Tạo `tests/filter_test.rs`: 12 tests — thinking strip, multiline, reflection, internal leak, banned phrase, case-insensitive, combined, clean text, whitespace collapse, Vietnamese diacritics, empty input, check API
+- Dùng `LazyLock` cho static regex (thinking, reflection, whitespace collapse)
 
 ### QG-01: Scaffold + Rules Engine (2026-04-03)
 

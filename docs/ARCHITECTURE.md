@@ -67,10 +67,12 @@ tests/
 
 | Item | Signature | Description |
 |------|-----------|-------------|
-| `FilterPipeline` | `struct { filters: Vec<Box<dyn Filter>> }` | Ordered chain of filters |
+| `FilterPipeline` | `struct { strip_thinking: bool, leak_patterns: Vec<String>, banned_phrases: Vec<String> }` | Ordered pipeline config |
 | `FilterPipeline::from_rules()` | `fn(rules: &RuleSet) -> FilterPipeline` | Build pipeline from rules |
 | `FilterPipeline::run()` | `fn(&self, text: &str) -> FilterResult` | Execute all filters in order |
-| `Filter` trait | `fn apply(&self, text: &str) -> (String, Vec<Violation>)` | Single filter step |
+| `thinking::strip_thinking()` | `fn(text: &str) -> (String, Vec<Violation>)` | Strip thinking/reflection blocks |
+| `patterns::strip_patterns()` | `fn(text: &str, patterns: &[String]) -> (String, Vec<Violation>)` | Strip regex pattern matches |
+| `banned::strip_banned()` | `fn(text: &str, phrases: &[String]) -> (String, Vec<Violation>)` | Strip banned phrases |
 
 ### `mcp/server.rs` — MCP
 
@@ -90,8 +92,8 @@ tests/
 | Item | Signature | Description |
 |------|-----------|-------------|
 | `run_filter()` | `fn(rules_path: Option<&Path>) -> Result<()>` | Read stdin, filter, write stdout |
-| `run_check()` | `fn(input: &Path, rules_path: Option<&Path>) -> Result<()>` | Check file, exit 0/1 |
-| `run_serve()` | `fn() -> Result<()>` | Start MCP server |
+| `run_check()` | `fn(input: &Path, rules_path: Option<&Path>) -> Result<bool>` | Check file, return true=clean false=violations |
+| `resolve_rules_path()` | `fn(explicit: Option<&Path>) -> Option<PathBuf>` | Auto-discover `.quality-gate.toml` or use explicit path |
 
 ---
 
@@ -252,7 +254,6 @@ pub enum QualityGateError {
 
 ## 7. Implementation Notes
 
-> Section này sẽ được cập nhật khi code thật tồn tại.
 > Ghi rõ: data structure, algorithm, internal function signatures, cross-module calls.
 
 ### rules/defaults.rs
@@ -268,34 +269,41 @@ pub enum QualityGateError {
 
 ### filters/thinking.rs
 
-- **Algorithm:** Regex `(?s)<thinking>.*?</thinking>` + `(?s)<reflection>.*?</reflection>`
-- **Flag `(?s)`:** dot matches newline — thinking blocks span multiple lines
-- **Edge case:** Nested tags — regex is non-greedy (`.*?`), handles correctly for non-nested case. Nested `<thinking>` inside `<thinking>` is undefined (AI doesn't produce this)
+- **Static regex:** `LazyLock<Regex>` cho `(?si)<thinking>.*?</thinking>` và `(?si)<reflection>.*?</reflection>` — compile 1 lần
+- **Flags:** `(?s)` dot matches newline, `(?i)` case-insensitive
+- **Algorithm:** Loop `find` → record violation → `replace_range` → repeat. Re-find trên result mỗi lần vì positions shift
+- **Violation found:** Truncate matched text > 50 chars + "..."
+- **Edge case:** Nested tags — non-greedy (`.*?`), handles correctly for non-nested case. Nested `<thinking>` inside `<thinking>` is undefined (AI doesn't produce this)
 
 ### filters/patterns.rs
 
-- **Algorithm:** Pre-compile all patterns into `Vec<Regex>` with `(?i)` flag (case-insensitive)
-- **Apply:** For each regex, `replace_all(text, "")` — strip match entirely
+- **Algorithm:** Compile mỗi pattern tại call time với `(?i)` flag. Loop find → record → replace_range cho mỗi pattern
+- **Error handling:** Invalid pattern skip with warning to stderr (đã validate ở loader, nhưng graceful fallback)
 - **Order:** Patterns applied in order from rules. Longer/specific patterns first is caller's responsibility
 
 ### filters/banned.rs
 
-- **Algorithm:** Case-insensitive substring match. Convert both text and phrase to lowercase, then `str::replace`
+- **Algorithm:** Case-insensitive substring match. `phrase.to_lowercase()` + `text.to_lowercase()` → `find()` position → strip từ text gốc bằng `replace_range`
+- **Loop:** Recalculate lowercase sau mỗi removal vì positions shift
 - **Vietnamese:** Unicode lowercase works correctly for Vietnamese diacritics
 - **Edge case:** Partial word match — "Tuyệt vời" also matches in "thật Tuyệt vời quá". This is intentional — the phrase should not appear in any context
 
 ### filters/mod.rs — FilterPipeline
 
+- **Struct fields:** `strip_thinking: bool`, `leak_patterns: Vec<String>`, `banned_phrases: Vec<String>` — không dùng trait object
 - **Order:** Thinking → Patterns → Banned → Whitespace collapse
-- **Whitespace collapse:** Regex `\n{3,}` → `\n\n` (max 2 consecutive newlines)
-- **Violations:** Each filter returns its own violations. Pipeline aggregates all
+- **Whitespace collapse:** Static `LazyLock<Regex>` cho `\n{3,}` → `\n\n` (max 2 consecutive newlines)
+- **Violations:** Each filter returns `(String, Vec<Violation>)`. Pipeline aggregates all violations
 
 ### mcp/server.rs
 
-- **Protocol:** JSON-RPC 2.0 over stdin/stdout
-- **Logging:** All debug/error output to stderr (KHÔNG stdout — stdout is protocol channel)
-- **Tool discovery:** `tools/list` returns 2 tools with JSON Schema parameters
-- **Lifecycle:** `initialize` → `tools/list` → tool calls → EOF. No `shutdown` needed for stdio
+- **Protocol:** JSON-RPC 2.0 over stdin/stdout, line-delimited (one JSON object per line)
+- **Logging:** All debug/error output to stderr via `eprintln!` (KHÔNG stdout — stdout is protocol channel)
+- **Synchronous:** No async/tokio. Read line → parse → dispatch → write response → loop
+- **Tool discovery:** `tools/list` returns 2 tools (`filter_text`, `check_text`) with JSON Schema `inputSchema`
+- **Lifecycle:** `initialize` → `notifications/initialized` (no response) → `tools/list` → tool calls → EOF
+- **Error handling:** Parse errors → JSON-RPC error code -32700, unknown method → -32601, invalid params → -32602
+- **No external MCP crate:** Implemented manually (no `rmcp`, no async dependency)
 
 ---
 
