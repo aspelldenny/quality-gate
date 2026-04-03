@@ -92,8 +92,8 @@ tests/
 | Item | Signature | Description |
 |------|-----------|-------------|
 | `run_filter()` | `fn(rules_path: Option<&Path>) -> Result<()>` | Read stdin, filter, write stdout |
-| `run_check()` | `fn(input: &Path, rules_path: Option<&Path>) -> Result<()>` | Check file, exit 0/1 |
-| `run_serve()` | `fn() -> Result<()>` | Start MCP server |
+| `run_check()` | `fn(input: &Path, rules_path: Option<&Path>) -> Result<bool>` | Check file, return true=clean false=violations |
+| `resolve_rules_path()` | `fn(explicit: Option<&Path>) -> Option<PathBuf>` | Auto-discover `.quality-gate.toml` or use explicit path |
 
 ---
 
