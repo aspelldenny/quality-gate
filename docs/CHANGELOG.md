@@ -6,6 +6,14 @@
 
 ## [Phase 1]
 
+### QG-02: Filter Pipeline (2026-04-03)
+
+- Tạo `src/filters/`: mod.rs (FilterPipeline, FilterResult, Violation, ViolationType), thinking.rs, patterns.rs, banned.rs
+- Pipeline order: Thinking → Patterns → Banned → Whitespace collapse
+- Sửa `src/lib.rs`: thêm `pub mod filters`, `filter()`, `check()`, re-export filter types
+- Tạo `tests/filter_test.rs`: 12 tests — thinking strip, multiline, reflection, internal leak, banned phrase, case-insensitive, combined, clean text, whitespace collapse, Vietnamese diacritics, empty input, check API
+- Dùng `LazyLock` cho static regex (thinking, reflection, whitespace collapse)
+
 ### QG-01: Scaffold + Rules Engine (2026-04-03)
 
 - Tạo Cargo project: clap 4, toml 0.8, regex 1.10, serde 1, serde_json 1, thiserror 2
