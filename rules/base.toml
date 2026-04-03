@@ -1,0 +1,16 @@
+# Base rules — always applied, shipped with binary
+# Project rules (.quality-gate.toml) merge ON TOP of these
+
+[thinking]
+strip = true
+
+[internal_leaks]
+patterns = [
+  "Claude\\s*(Opus|Sonnet|Haiku)\\s*[\\d.]*",
+  "Gemini\\s*(Flash|Pro)\\s*[\\d.]*",
+  "GPT-[34][\\w.-]*",
+  "OpenRouter",
+  "OpenAI",
+  "Anthropic",
+  "text-embedding-3-small",
+]
